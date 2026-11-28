@@ -34,7 +34,8 @@ book/src/puzzle_*/media/*.gif
 
 # rules
 .cursor/
-.claude/
+.claude/*
+!.claude/skills/
 .agents/
 .agent/
 
