@@ -16,6 +16,7 @@ from max.gpu.host import DeviceContext
 from layout import TileTensor, TensorEngine
 from layout.layout import row_major
 from layout.tile_tensor import stack_allocation
+from std.math import log2
 from std.testing import assert_equal
 
 from harness.canary import PuzzleMemory
@@ -46,7 +47,29 @@ def axis_sum[
     var batch = block_idx.y
     # FILL ME IN (roughly 15 lines)
 
+    var shared = stack_allocation[dtype=dtype, address_space=.SHARED](row_major[TPB]())
 
+    if local_i < size:
+        shared[local_i] = rebind[Scalar[dtype]](a[block_idx.y, thread_idx.x])
+    else:
+        shared[local_i] = 0
+
+    barrier()
+
+    var stride = 2
+
+    for i in range(Int(log2(Scalar[dtype](TPB)))):
+        # Assing i and i + stide to i
+        if local_i % stride == 0:
+            shared[local_i] = shared[local_i + stride // 2] + shared[local_i]
+
+        stride *= 2
+
+        barrier()
+    
+    if local_i == 0:
+        output[batch, 0] = shared[0]
+    
 # ANCHOR_END: axis_sum
 
 
