@@ -44,8 +44,15 @@ def naive_matmul[
     var row = block_dim.y * block_idx.y + thread_idx.y
     var col = block_dim.x * block_idx.x + thread_idx.x
     # FILL ME IN (roughly 6 lines)
+    
+    var res:Float32 = 0.0
 
+    if row < SIZE and col < SIZE:
+        for k in range(0, SIZE):
+            res += rebind[Scalar[dtype]](a[row, k] * b[k, col])
 
+        output[row, col] = res
+            
 # ANCHOR_END: naive_matmul
 
 
@@ -65,6 +72,25 @@ def single_block_matmul[
     var local_row = thread_idx.y
     var local_col = thread_idx.x
     # FILL ME IN (roughly 12 lines)
+
+    var a_shared = stack_allocation[dtype=dtype, address_space=.SHARED](layout)
+    var b_shared = stack_allocation[dtype=dtype, address_space=.SHARED](layout)
+    
+    # copy a, b to shared memory
+    if local_row < SIZE and local_col < SIZE:
+        a_shared[local_row, local_col] = rebind[Scalar[dtype]](a[row, col])
+        b_shared[local_row, local_col] = rebind[Scalar[dtype]](b[row, col])
+
+    barrier()
+
+    # do the math
+    var res:Float32 = 0.0
+
+    if row < SIZE and col < SIZE:
+        for k in range(0, SIZE):
+            res += rebind[Scalar[dtype]](a_shared[local_row, k] * b_shared[k, local_col])
+
+        output[row, col] = res
 
 
 # ANCHOR_END: single_block_matmul
