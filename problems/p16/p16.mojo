@@ -18,6 +18,7 @@ from layout.layout import row_major
 from layout.tile_tensor import stack_allocation
 from std.sys import argv
 from std.testing import assert_equal
+from std.math import ceildiv
 
 from harness.canary import PuzzleMemory
 
@@ -123,6 +124,31 @@ def matmul_tiled[
     var tiled_row = block_idx.y * TPB + local_row
     var tiled_col = block_idx.x * TPB + local_col
     # FILL ME IN (roughly 20 lines)
+    var res: Float32 = 0.0
+
+    var a_shared = stack_allocation[dtype=dtype, address_space=.SHARED](row_major[TPB, TPB]())        
+    var b_shared = stack_allocation[dtype=dtype, address_space=.SHARED](row_major[TPB, TPB]())
+
+    for tile in range(ceildiv(SIZE_TILED, TPB)):
+        if tiled_row < SIZE_TILED and local_col + tile * TPB < SIZE_TILED:
+            a_shared[local_row, local_col] = rebind[Scalar[dtype]](a[tiled_row, local_col + tile * TPB])
+        else:
+            a_shared[local_row, local_col] = 0.0
+        
+        if local_row + tile * TPB < SIZE_TILED and tiled_col < SIZE_TILED:
+            b_shared[local_row, local_col] = rebind[Scalar[dtype]](b[local_row + tile * TPB, tiled_col])
+        else:
+            b_shared[local_row, local_col] = 0.0
+
+        barrier()
+
+        for k in range(TPB):
+                res += a_shared[local_row, k] * b_shared[k, local_col]
+
+        barrier()
+
+    if tiled_row  < SIZE_TILED and tiled_col < SIZE_TILED:
+        output[tiled_row, tiled_col] = res
 
 
 # ANCHOR_END: matmul_tiled
